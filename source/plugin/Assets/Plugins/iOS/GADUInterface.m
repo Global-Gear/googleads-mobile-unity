@@ -2552,3 +2552,11 @@ void GADUReleaseObject(GADUTypeRef ref) {
     CFRelease(ref);
   }
 }
+
+#pragma mark - Custom methods
+
+void GADUCustomUpdatePosition(GADUTypeBannerRef banner, float width, float x, float y) {
+  GADUBanner *internalBanner = (__bridge GADUBanner *)banner;
+  [internalBanner customUpdatePosition:width
+                              position:CGPointMake(x, y)];
+}
