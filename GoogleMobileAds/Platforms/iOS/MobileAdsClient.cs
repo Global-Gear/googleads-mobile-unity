@@ -26,6 +26,10 @@ namespace GoogleMobileAds.iOS
     public class MobileAdsClient : IMobileAdsClient
     {
         private static MobileAdsClient instance = new MobileAdsClient();
+        // Ensures `InsightsEmitter` is initialized from the main thread to handle CUIs.
+        private readonly IInsightsEmitter _insightsEmitter = InsightsEmitter.Instance;
+        private readonly ITracer _tracer;
+        private readonly AsyncTraceScope _asyncTraceScope;
         private Action<PreloadConfiguration> adAvailableAction;
         private Action<PreloadConfiguration> adsExhaustedAction;
         private Action<AdInspectorErrorClientEventArgs> adInspectorClosedAction;
@@ -43,6 +47,8 @@ namespace GoogleMobileAds.iOS
         private MobileAdsClient()
         {
             this.mobileAdsClientPtr = (IntPtr)GCHandle.Alloc(this);
+            _tracer = new Tracer(_insightsEmitter);
+            _asyncTraceScope = new AsyncTraceScope(_tracer);
         }
 
         public static MobileAdsClient Instance
@@ -55,6 +61,7 @@ namespace GoogleMobileAds.iOS
 
         public void Initialize(Action<IInitializationStatusClient> initCompleteAction)
         {
+            _asyncTraceScope.StartTraceIfInactive("MobileAdsClient.Initialize");
             this.initCompleteAction = initCompleteAction;
             Externs.GADUInitializeWithCallback(this.mobileAdsClientPtr, InitializationCompleteCallback);
         }
@@ -128,7 +135,9 @@ namespace GoogleMobileAds.iOS
                         new PreloadConfigurationClient(preloadConfigRef)
                         {
                             AdUnitId = preloadConfig.AdUnitId,
+#pragma warning disable 0612
                             Format = preloadConfig.Format,
+#pragma warning restore 0612
                             BufferSize = preloadConfig.BufferSize
                         };
                 if (preloadConfig.Request != null)
@@ -160,7 +169,9 @@ namespace GoogleMobileAds.iOS
                 client.adAvailableAction(new PreloadConfiguration()
                 {
                     AdUnitId = preloadConfigClient.AdUnitId,
+#pragma warning disable 0612
                     Format = preloadConfigClient.Format,
+#pragma warning restore 0612
                     BufferSize = preloadConfigClient.BufferSize
                 });
             }
@@ -177,7 +188,9 @@ namespace GoogleMobileAds.iOS
                 client.adsExhaustedAction(new PreloadConfiguration()
                 {
                     AdUnitId = preloadConfigClient.AdUnitId,
+#pragma warning disable 0612
                     Format = preloadConfigClient.Format,
+#pragma warning restore 0612
                     BufferSize = preloadConfigClient.BufferSize
                 });
             }
@@ -207,6 +220,8 @@ namespace GoogleMobileAds.iOS
         private static void InitializationCompleteCallback(IntPtr mobileAdsClient, IntPtr initStatus)
         {
             MobileAdsClient client = IntPtrToMobileAdsClient(mobileAdsClient);
+            client._asyncTraceScope.Complete();
+            client._insightsEmitter.Emit(new Insight() { Name = Insight.CuiName.SdkInitialized });
             if (client.initCompleteAction != null)
             {
                 IInitializationStatusClient statusClient = new InitializationStatusClient(initStatus);
@@ -220,7 +235,7 @@ namespace GoogleMobileAds.iOS
                 nativePluginVersion = string.Format("{0}.{1}.{2}",
                         assemblyVersion.Major,
                         assemblyVersion.Minor,
-                        assemblyVersion.Revision);
+                        assemblyVersion.Build);
             }
             catch (Exception) {}
             string versionString = AdRequest.BuildVersionString(nativePluginVersion);

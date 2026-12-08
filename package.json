@@ -1,6 +1,6 @@
 {
   "name": "com.google.ads.mobile",
-  "version": "11.6.0",
+  "version": "11.7.0",
   "displayName": "Google Mobile Ads for Unity (Custom)",
   "keywords": [
     "Google",
@@ -23,6 +23,6 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Global-Gear/googleads-mobile-unity",
-    "revision": "b56cdf7effe29c85de91e9e44ba7002f17160b86"
+    "revision": "c4a1a7d754f7363162ed5a685b3d8e70b35e7733"
   }
 }
