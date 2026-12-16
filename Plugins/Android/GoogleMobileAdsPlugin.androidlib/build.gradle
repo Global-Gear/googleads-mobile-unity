@@ -2,7 +2,8 @@ apply plugin: 'com.android.library'
 
 android {
     namespace 'com.google.unity.ads'
-    compileSdkVersion 31
+    // AGP 9 ではライブラリの compileSdk が低いと依存ライブラリの確認で失敗するため、アプリの targetSdk に合わせる
+    compileSdk 36
 
     defaultConfig {
         minSdkVersion 24
@@ -15,11 +16,12 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard.pgcfg'
+            // AGP 9 は -dontoptimize を含む proguard-android.txt を受け付けない
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pgcfg'
         }
     }
 
-    lintOptions {
+    lint {
         abortOnError false
     }
 
@@ -44,15 +46,14 @@ dependencies {
     implementation 'com.google.errorprone:error_prone_annotations:2.26.1'
 }
 
-task clearAar(type: Delete) {
+tasks.register('clearAar', Delete) {
     delete 'build/libs/googlemobileads-unity.aar'
 }
 
-task makeAar(type: Copy) {
+tasks.register('makeAar', Copy) {
     from('build/outputs/aar/')
     into('build/libs/')
     include('app.aar')
     rename('app.aar', 'googlemobileads-unity.aar')
+    dependsOn('clearAar', 'build')
 }
-
-makeAar.dependsOn(clearAar, build)
