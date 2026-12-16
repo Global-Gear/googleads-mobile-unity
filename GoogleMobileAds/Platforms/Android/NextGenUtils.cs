@@ -58,6 +58,8 @@ namespace GoogleMobileAds.Android {
         "com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdRequest$Builder";
     public const string PictureInPictureAdRequestBuilderClassName =
         "com.google.android.libraries.ads.mobile.sdk.pip.PictureInPictureAdRequest$Builder";
+    public const string SqueezebackAdRequestBuilderClassName =
+        "com.google.android.libraries.ads.mobile.sdk.squeezeback.SqueezebackAdRequest$Builder";
 #endregion
 
 #region AdSize
@@ -127,6 +129,11 @@ namespace GoogleMobileAds.Android {
     public const string UnityPictureInPictureAdCallbackClassName =
         "com.google.unity.ads.nextgen.UnityPictureInPictureAdCallback";
 
+    public const string UnitySqueezebackAdClassName =
+        "com.google.unity.ads.nextgen.UnitySqueezebackAd";
+    public const string UnitySqueezebackAdCallbackClassName =
+        "com.google.unity.ads.nextgen.UnitySqueezebackAdCallback";
+
     public const string UnityInterstitialAdClassName =
         "com.google.unity.ads.nextgen.UnityInterstitialAd";
     public const string UnityInterstitialAdCallbackClassName =
@@ -164,13 +171,8 @@ namespace GoogleMobileAds.Android {
         adRequestBuilder.Call<AndroidJavaObject>("addKeyword", keyword);
       }
 
-      if (request.Extras != null) {
-        AndroidJavaObject bundle = new AndroidJavaObject(Utils.BundleClassName);
-        foreach (KeyValuePair<string, string> entry in request.Extras) {
-          bundle.Call("putString", entry.Key, entry.Value);
-        }
-        adRequestBuilder.Call<AndroidJavaObject>("setGoogleExtrasBundle", bundle);
-      }
+      adRequestBuilder.Call<AndroidJavaObject>(
+          "setGoogleExtrasBundle", CreateGoogleExtrasBundle(request));
 
       foreach (KeyValuePair<string, string> entry in request.CustomTargeting) {
         adRequestBuilder.Call<AndroidJavaObject>("putCustomTargeting", entry.Key, entry.Value);
@@ -208,13 +210,8 @@ namespace GoogleMobileAds.Android {
         bannerAdRequestBuilder.Call<AndroidJavaObject>("addKeyword", keyword);
       }
 
-      if (request.Extras != null) {
-        AndroidJavaObject bundle = new AndroidJavaObject(Utils.BundleClassName);
-        foreach (KeyValuePair<string, string> entry in request.Extras) {
-          bundle.Call("putString", entry.Key, entry.Value);
-        }
-        bannerAdRequestBuilder.Call<AndroidJavaObject>("setGoogleExtrasBundle", bundle);
-      }
+      bannerAdRequestBuilder.Call<AndroidJavaObject>(
+          "setGoogleExtrasBundle", CreateGoogleExtrasBundle(request));
 
       foreach (KeyValuePair<string, string> entry in request.CustomTargeting) {
         bannerAdRequestBuilder.Call<AndroidJavaObject>("putCustomTargeting", entry.Key,
@@ -241,13 +238,8 @@ namespace GoogleMobileAds.Android {
         pipAdRequestBuilder.Call<AndroidJavaObject>("addKeyword", keyword);
       }
 
-      if (request.Extras != null) {
-        AndroidJavaObject bundle = new AndroidJavaObject(Utils.BundleClassName);
-        foreach (KeyValuePair<string, string> entry in request.Extras) {
-          bundle.Call("putString", entry.Key, entry.Value);
-        }
-        pipAdRequestBuilder.Call<AndroidJavaObject>("setGoogleExtrasBundle", bundle);
-      }
+      pipAdRequestBuilder.Call<AndroidJavaObject>(
+          "setGoogleExtrasBundle", CreateGoogleExtrasBundle(request));
 
       foreach (KeyValuePair<string, string> entry in request.CustomTargeting) {
         pipAdRequestBuilder.Call<AndroidJavaObject>("putCustomTargeting", entry.Key, entry.Value);
@@ -256,6 +248,39 @@ namespace GoogleMobileAds.Android {
       ApplyAdManagerFields(pipAdRequestBuilder, request);
 
       return pipAdRequestBuilder.Call<AndroidJavaObject>("build");
+    }
+
+    /// <summary>
+    /// Converts the plugin AdRequest object to a native java proxy object for use by the sdk.
+    /// </summary>
+    /// <param name="adUnitId">the ad unit ID.</param>
+    /// <param name="request">the AdRequest from the unity plugin.</param>
+    public static AndroidJavaObject GetSqueezebackAdRequestJavaObject(string adUnitId,
+                                                                      AdRequest request) {
+      request = request ?? new AdRequest();
+      AndroidJavaObject squeezebackAdRequestBuilder =
+          new AndroidJavaObject(SqueezebackAdRequestBuilderClassName, adUnitId);
+      if (request.Keywords != null) {
+        foreach (string keyword in request.Keywords) {
+          squeezebackAdRequestBuilder.Call<AndroidJavaObject>("addKeyword", keyword);
+        }
+      }
+
+      squeezebackAdRequestBuilder.Call<AndroidJavaObject>(
+          "setGoogleExtrasBundle", CreateGoogleExtrasBundle(request));
+
+      if (request.CustomTargeting != null) {
+        foreach (KeyValuePair<string, string> entry in request.CustomTargeting) {
+          squeezebackAdRequestBuilder.Call<AndroidJavaObject>(
+              "putCustomTargeting", entry.Key, entry.Value);
+        }
+      }
+      squeezebackAdRequestBuilder.Call<AndroidJavaObject>(
+          "setRequestAgent", AdRequest.BuildVersionString());
+      squeezebackAdRequestBuilder.Call<AndroidJavaObject>("setPlacementId", request.PlacementID);
+      ApplyAdManagerFields(squeezebackAdRequestBuilder, request);
+
+      return squeezebackAdRequestBuilder.Call<AndroidJavaObject>("build");
     }
 
     /// <summary>
@@ -353,15 +378,8 @@ namespace GoogleMobileAds.Android {
         nativeAdRequestBuilder.Call<AndroidJavaObject>("addKeyword", keyword);
       }
 
-      if (request.Extras != null)
-      {
-          AndroidJavaObject bundle = new AndroidJavaObject(Utils.BundleClassName);
-          foreach (KeyValuePair<string, string> entry in request.Extras)
-          {
-              bundle.Call("putString", entry.Key, entry.Value);
-          }
-          nativeAdRequestBuilder.Call<AndroidJavaObject>("setGoogleExtrasBundle", bundle);
-      }
+      nativeAdRequestBuilder.Call<AndroidJavaObject>(
+          "setGoogleExtrasBundle", CreateGoogleExtrasBundle(request, disableImageDownloading));
 
       foreach (KeyValuePair<string, string> entry in request.CustomTargeting) {
         nativeAdRequestBuilder.Call<AndroidJavaObject>("putCustomTargeting", entry.Key,
@@ -452,6 +470,25 @@ namespace GoogleMobileAds.Android {
       return new AndroidJavaObject(NextGenUtils.ServerSideVerificationOptionsClassName,
                                      serverSideVerificationOptions.UserId ?? "",
                                      serverSideVerificationOptions.CustomData ?? "");
+    }
+
+    private static AndroidJavaObject CreateGoogleExtrasBundle(
+        AdRequest request, bool disableWebp = false) {
+      AndroidJavaObject bundle = new AndroidJavaObject(Utils.BundleClassName);
+      if (request.Extras != null) {
+        foreach (KeyValuePair<string, string> entry in request.Extras) {
+          bundle.Call("putString", entry.Key, entry.Value);
+        }
+      }
+
+      bundle.Call("putString", "is_unity", "1");
+
+      if (disableWebp) {
+        // Makes ads that contain WebP ad assets ineligible.
+        bundle.Call("putString", "adw", "true");
+      }
+
+      return bundle;
     }
 
     private static void ApplyAdManagerFields(AndroidJavaObject builder, AdRequest request) {
